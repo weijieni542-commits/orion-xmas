@@ -1,0 +1,243 @@
+import type { CameraController, CameraMode } from '../core/CameraController'
+import type { SceneManager } from '../core/SceneManager'
+import type { GreetingCard } from '../scene/GreetingCard'
+
+export class VoyageUI {
+  private readonly extra: HTMLElement
+  private readonly notice: HTMLElement
+  private readonly preview: HTMLElement
+  private readonly previewImage: HTMLImageElement
+  private readonly dialog: HTMLDialogElement
+  private noticeTimer = 0
+  private previewTimer = 0
+  private previewURL?: string
+
+  constructor(
+    private readonly app: HTMLElement,
+    private readonly camera: CameraController,
+    private readonly greeting: GreetingCard,
+    capture: () => void,
+  ) {
+    this.extra = document.createElement('div')
+    this.extra.className='voyage-ui'
+    this.extra.innerHTML=`
+      <div class="voyage-notice" role="status" hidden></div>
+      <button class="voyage-camera" type="button" aria-label="保存太空拍立得" aria-keyshortcuts="P" title="保存太空拍立得 [P]"><span aria-hidden="true"></span></button>
+      <details class="viewpoints" open>
+        <summary>机位</summary>
+        <div aria-label="观赏机位" role="group">
+          <button type="button" title="舱内全景 [1]" aria-label="舱内全景" aria-keyshortcuts="1">1</button>
+          <button type="button" title="圣诞树 [2]" aria-label="圣诞树近景" aria-keyshortcuts="2">2</button>
+          <button type="button" title="书桌与留声机 [3]" aria-label="书桌与留声机" aria-keyshortcuts="3">3</button>
+          <button type="button" title="床铺与贺卡 [4]" aria-label="床铺与贺卡" aria-keyshortcuts="4">4</button>
+          <button type="button" title="舱外航拍 [5]" aria-label="舱外航拍" aria-keyshortcuts="5">5</button>
+        </div>
+      </details>
+      <div class="touch-flight" hidden>
+        <div class="touch-stick" aria-label="移动摇杆"><span></span></div>
+        <div class="touch-elevation" hidden>
+          <button type="button" aria-label="上升">↑</button><button type="button" aria-label="下降">↓</button>
+        </div>
+      </div>
+      <div class="capture-preview" role="status" hidden><img alt=""><span>已保存太空纪念照</span></div>
+    `
+    app.querySelector('.hud')?.append(this.extra)
+    this.notice=this.extra.querySelector('.voyage-notice')!
+    this.preview=this.extra.querySelector('.capture-preview')!
+    this.previewImage=this.preview.querySelector('img')!
+    this.extra.querySelector('.voyage-camera')!.addEventListener('click',capture)
+    this.extra.querySelectorAll('.viewpoints button').forEach((button,i)=>button.addEventListener('click',()=>this.go(i)))
+    this.bindTouch()
+
+    this.dialog=document.createElement('dialog')
+    this.dialog.className='voyage-dialog'
+    this.dialog.setAttribute('aria-labelledby','voyage-dialog-title')
+    this.dialog.setAttribute('closedby','closerequest')
+    if(!('closedBy' in HTMLDialogElement.prototype)){
+      const outside=(event:MouseEvent)=>{
+        const rect=this.dialog.getBoundingClientRect()
+        return event.target===this.dialog&&(event.clientX<rect.left||event.clientX>rect.right||
+          event.clientY<rect.top||event.clientY>rect.bottom)
+      }
+      let beganOutside=false
+      this.dialog.addEventListener('pointerdown',event=>{beganOutside=outside(event)})
+      this.dialog.addEventListener('click',event=>{if(beganOutside&&outside(event))this.dialog.close()})
+    }
+    this.dialog.addEventListener('close',()=>{ this.camera.suspend(false); this.app.querySelector('canvas')?.focus() })
+    app.append(this.dialog)
+  }
+
+  get modalOpen() { return this.dialog.open }
+
+  go(index:number) {
+    this.camera.viewpoint(index)
+    this.extra.querySelectorAll('.viewpoints button').forEach((button,i)=>button.classList.toggle('selected',i===index))
+  }
+
+  setMode(mode:CameraMode) {
+    this.extra.querySelector<HTMLElement>('.touch-elevation')!.hidden=mode!=='eva'
+  }
+
+  setHidden(hidden:boolean) {
+    if(hidden){this.camera.setTouch(0,0);this.camera.setElevation(0)}
+  }
+
+  announce(message:string) {
+    window.clearTimeout(this.noticeTimer)
+    this.notice.textContent=message
+    this.notice.hidden=false
+    this.noticeTimer=window.setTimeout(()=>{this.notice.hidden=true},2300)
+  }
+
+  openGreeting() {
+    this.dialog.classList.remove('photo-dialog')
+    this.dialog.innerHTML=`
+      <section class="voyage-dialog-body">
+        <h2 id="voyage-dialog-title">定制圣诞贺卡</h2>
+        <label>收件人（To）<input name="to" maxlength="96" autocomplete="off" autofocus></label>
+        <label>祝福语（Message）<textarea name="msg" maxlength="240" rows="4"></textarea></label>
+        <input class="share-address" aria-label="专属链接" readonly hidden>
+        <p class="dialog-feedback" role="status"></p>
+        <div class="dialog-actions">
+          <button type="button" data-copy>生成并复制专属链接</button>
+          <button type="button" data-default>恢复默认</button>
+          <button type="button" data-close>关闭</button>
+        </div>
+      </section>`
+    const to=this.dialog.querySelector<HTMLInputElement>('[name=to]')!
+    const msg=this.dialog.querySelector<HTMLTextAreaElement>('textarea')!
+    const link=this.dialog.querySelector<HTMLInputElement>('.share-address')!
+    const feedback=this.dialog.querySelector<HTMLElement>('.dialog-feedback')!
+    to.value=this.greeting.to
+    msg.value=this.greeting.message
+    for(const input of [to,msg])input.addEventListener('input',()=>{
+      this.greeting.set(to.value,msg.value)
+      feedback.textContent=''
+      link.hidden=true
+    })
+    this.dialog.querySelector('[data-default]')!.addEventListener('click',()=>{
+      to.value='';msg.value=''
+      this.greeting.set('','')
+      history.replaceState(history.state,'',this.greeting.shareURL())
+      feedback.textContent='已恢复默认贺卡'
+      link.hidden=true
+    })
+    this.dialog.querySelector('[data-copy]')!.addEventListener('click',async()=>{
+      const url=this.greeting.shareURL()
+      history.replaceState(history.state,'',url)
+      try {
+        await navigator.clipboard.writeText(url.href)
+        feedback.textContent='已复制，可直接发给朋友'
+      } catch {
+        link.hidden=false
+        link.value=url.href
+        link.select()
+        if(document.execCommand('copy'))feedback.textContent='已复制，可直接发给朋友'
+        else feedback.textContent='链接已生成，可复制选中的网址'
+      }
+    })
+    this.showDialog()
+  }
+
+  openPhoto(photo:HTMLCanvasElement,caption:string) {
+    this.dialog.classList.add('photo-dialog')
+    this.dialog.innerHTML=`
+      <section class="voyage-dialog-body">
+        <h2 id="voyage-dialog-title">太空拍立得</h2>
+        <figure><img alt="宇航书桌抽屉中的太空照片"><figcaption></figcaption></figure>
+        <button type="button" data-close autofocus>关闭</button>
+      </section>`
+    this.dialog.querySelector('img')!.src=photo.toDataURL('image/png')
+    this.dialog.querySelector('figcaption')!.textContent=caption
+    this.showDialog()
+  }
+
+  private showDialog() {
+    this.dialog.querySelector('[data-close]')!.addEventListener('click',()=>this.dialog.close())
+    this.camera.suspend(true)
+    this.dialog.setAttribute('closedby','closerequest')
+    this.dialog.showModal()
+    // A tap that opened the dialog must finish before its backdrop accepts a tap.
+    window.setTimeout(()=>{if(this.dialog.open)this.dialog.setAttribute('closedby','any')},140)
+  }
+
+  photograph(manager:SceneManager,region:string) {
+    const surface=document.createElement('canvas')
+    const w=1280,h=Math.round(w*manager.renderer.domElement.height/Math.max(1,manager.renderer.domElement.width))
+    surface.width=w+104;surface.height=h+164
+    const ctx=surface.getContext('2d')!
+    ctx.fillStyle='#f4eada';ctx.fillRect(0,0,surface.width,surface.height)
+    manager.capture(ctx,52,46,w,h)
+    const vignette=ctx.createRadialGradient(52+w/2,46+h/2,Math.min(w,h)*.27,52+w/2,46+h/2,Math.hypot(w,h)*.55)
+    vignette.addColorStop(0,'transparent');vignette.addColorStop(1,'#1b111659')
+    ctx.fillStyle=vignette;ctx.fillRect(52,46,w,h)
+    ctx.strokeStyle='#27213245';ctx.strokeRect(52,46,w,h)
+    const date=new Date()
+    const day=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(date)
+    ctx.fillStyle='#483b41';ctx.textAlign='center'
+    ctx.font='italic 34px "Segoe Print", "Microsoft YaHei", serif'
+    ctx.fillText(`ORION-XMAS · ${region} · ${day}`,surface.width/2,h+111,surface.width-104)
+    const flash=document.createElement('div')
+    flash.className='capture-flash'
+    this.extra.append(flash)
+    const animation=flash.animate([{opacity:.62},{opacity:0}],{duration:360})
+    animation.finished.finally(()=>flash.remove())
+    surface.toBlob(blob=>{
+      if(!blob)return
+      const href=URL.createObjectURL(blob)
+      const anchor=document.createElement('a')
+      anchor.href=href
+      anchor.download=`ORION-XMAS-${region}-${day.replace(/\D/g,'')}.png`
+      anchor.click()
+      if(this.previewURL)URL.revokeObjectURL(this.previewURL)
+      this.previewURL=href
+      this.previewImage.src=href
+      this.preview.hidden=false
+      window.clearTimeout(this.previewTimer)
+      this.previewTimer=window.setTimeout(()=>{
+        this.preview.hidden=true
+        this.previewImage.removeAttribute('src')
+        URL.revokeObjectURL(href)
+        this.previewURL=undefined
+      },2000)
+    },'image/png')
+  }
+
+  private bindTouch() {
+    const panel=this.extra.querySelector<HTMLElement>('.touch-flight')!
+    const coarse=window.matchMedia('(pointer: coarse)')
+    if(coarse.matches||navigator.maxTouchPoints>0)panel.hidden=false
+    window.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')panel.hidden=false},{passive:true})
+    const stick=panel.querySelector<HTMLElement>('.touch-stick')!,handle=stick.querySelector('span')!
+    let pointer:number|undefined
+    const move=(event:PointerEvent)=>{
+      if(pointer!==event.pointerId)return
+      const rect=stick.getBoundingClientRect(), scale=rect.width*.37
+      let x=(event.clientX-rect.left-rect.width/2)/scale,z=(rect.top+rect.height/2-event.clientY)/scale
+      const length=Math.max(1,Math.hypot(x,z));x/=length;z/=length
+      handle.style.transform=`translate(${x*scale}px,${-z*scale}px)`
+      this.camera.setTouch(x,z)
+    }
+    stick.addEventListener('pointerdown',event=>{
+      if(pointer!==undefined)return
+      pointer=event.pointerId
+      stick.setPointerCapture(pointer)
+      move(event)
+    })
+    stick.addEventListener('pointermove',move)
+    const stop=(event:PointerEvent)=>{
+      if(event.pointerId!==pointer)return
+      pointer=undefined;handle.style.transform='';this.camera.setTouch(0,0)
+    }
+    stick.addEventListener('pointerup',stop)
+    stick.addEventListener('pointercancel',stop)
+    stick.addEventListener('lostpointercapture',stop)
+    panel.querySelectorAll<HTMLButtonElement>('.touch-elevation button').forEach((button,i)=>{
+      button.addEventListener('pointerdown',event=>{
+        button.setPointerCapture(event.pointerId)
+        this.camera.setElevation(i===0?1:-1)
+      })
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,()=>this.camera.setElevation(0))
+    })
+  }
+}

@@ -1,0 +1,291 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  background: #080b12;
+  color: #fff4e5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+#app { height: 100dvh; overflow: hidden; position: relative; }
+canvas { display: block; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.unsupported { display: grid; place-items: center; padding: 2rem; }
+.hud { position: absolute; inset: 0; pointer-events: none; }
+.identity, .status, .controls { position: absolute; }
+.identity, .status {
+  top: clamp(1rem, 4vw, 2.5rem);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  text-shadow: 0 1px 10px #070910;
+}
+.identity, .controls { left: clamp(1rem, 4vw, 3.5rem); }
+.identity h1 {
+  margin: 0;
+  font: 650 clamp(0.95rem, 2vw, 1.25rem)/1.1 "Segoe UI", sans-serif;
+  letter-spacing: 0.16em;
+}
+.identity h1 span { color: #ffc28b; }
+.identity p { margin: 0.4rem 0 0; font-size: 0.7rem; letter-spacing: 0.28em; color: #ead3bd; }
+.orbit {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #d99d68;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.orbit::after {
+  content: "";
+  width: 2.15rem;
+  height: 0.62rem;
+  transform: rotate(-37deg);
+  border: 1px solid #f1c79e;
+  border-radius: 50%;
+}
+.status {
+  right: clamp(1rem, 4vw, 3.5rem);
+  background: #101720bc;
+  border: 1px solid #c9d6e43b;
+  border-radius: 2rem;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.73rem;
+  letter-spacing: 0.1em;
+}
+.status span { width: 0.38rem; height: 0.38rem; border-radius: 50%; background: #ffc287; box-shadow: 0 0 9px #fdb170bb; }
+.status[data-mode="eva"] span { background: #91d7ff; box-shadow: 0 0 9px #75bfff; }
+.controls { bottom: clamp(1.25rem, 5vw, 3rem); }
+.controls button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.73rem;
+  padding: 0.7rem 0.85rem;
+  background: #17171be8;
+  backdrop-filter: blur(12px);
+  border: 1px solid #dca87891;
+  border-radius: 0.45rem;
+  box-shadow: 0 6px 28px #05071188;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  letter-spacing: 0.09em;
+}
+.controls button:hover { background: #36271f; }
+.controls button:focus-visible { outline: 2px solid #fff4e5; outline-offset: 4px; }
+.controls button:disabled { opacity: 0.65; cursor: default; }
+kbd {
+  border: 1px solid #caa17c75;
+  border-radius: 0.22rem;
+  color: #ffcb9b;
+  padding: 0.14rem 0.4rem;
+}
+.controls i { color: #f4bc86; font-style: normal; margin-left: 0.65rem; }
+.hint {
+  color: #f2dec9;
+  background: #0c111bd9;
+  border-radius: 0.25rem;
+  width: fit-content;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.72rem;
+  margin: 0.55rem 0 0;
+}
+.reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  border: 1px solid #ffffff8c;
+  border-radius: 50%;
+}
+
+canvas.can-interact { cursor: pointer; }
+.reticle { transition: scale 140ms ease, border-color 140ms ease; }
+.reticle.active { scale: 1.55; border-color: #ffd197; box-shadow: 0 0 0.5rem #feb77499; }
+.action-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(8.1rem, 16%);
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.53rem 0.82rem;
+  border: 1px solid #ecbb836b;
+  border-radius: 0.4rem;
+  background: #151622d9;
+  backdrop-filter: blur(9px);
+  color: #fff0da;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+
+.control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .46rem;
+  width: fit-content;
+  max-width: calc(100vw - 2 * clamp(1rem, 4vw, 3.5rem));
+  padding: .42rem;
+  background: #10141bd1;
+  border: 1px solid #e6b68656;
+  border-radius: .66rem;
+  backdrop-filter: blur(14px);
+}
+.control-bar button {
+  gap: .43rem;
+  min-height: 2.75rem;
+  padding: .5rem .58rem;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.control-bar button[data-action="gravity"][aria-pressed="true"] {
+  color: #ffebc2;
+  border-color: #ffc77f;
+  background: #3f2e23;
+  box-shadow: inset 0 0 .6rem #f4b05c55, 0 0 .75rem #ffbd7660;
+  animation: gravity-glow 2.8s ease-in-out infinite alternate;
+}
+@keyframes gravity-glow {
+  from { box-shadow: inset 0 0 .42rem #f4b05c35, 0 0 .4rem #ffbd7655; }
+  to { box-shadow: inset 0 0 .8rem #ffce7b66, 0 0 .93rem #ffd19388; }
+}
+.control-bar button[data-action="scan"][aria-pressed="true"] {
+  color: #c9f8ff;
+  border-color: #67d9fc;
+  background: #173447;
+  box-shadow: 0 0 .6rem #42bff772;
+}
+.control-bar button[data-action="scan"][aria-pressed="true"] kbd { color: #a3eeff; border-color: #67d9fc78; }
+.control-bar button[data-action="sound"][aria-pressed="false"] { color: #d9cabc; border-color: #b09d886b; }
+.hud-shortcut {
+  position: absolute;
+  top: calc(clamp(1rem, 4vw, 2.5rem) + 1.95rem);
+  right: clamp(1rem, 4vw, 3.5rem);
+  margin: .42rem .12rem 0 0;
+  padding: .15rem .28rem;
+  border-radius: .18rem;
+  background: #10141bc2;
+  color: #f4dbc5;
+  font-size: .69rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .control-bar button[data-action="gravity"][aria-pressed="true"] { animation: none; }
+}
+@media (max-width: 640px) {
+  .controls { right: clamp(1rem, 4vw, 3.5rem); }
+  .control-bar button { font-size: .78rem; }
+  .action-hint { bottom: 11.4rem; }
+}
+
+.voyage-ui { position:absolute; inset:0; pointer-events:none; }
+.voyage-ui button,.viewpoints summary,.touch-stick { pointer-events:auto; }
+.voyage-ui button,.viewpoints summary,.voyage-dialog button {
+  color:#f8eada; background:#111a25e8; border:1px solid #ddba855e; border-radius:.48rem;
+  min-width:2.42rem; min-height:2.42rem; font:inherit; cursor:pointer;
+}
+.voyage-ui button:focus-visible,.viewpoints summary:focus-visible,.voyage-dialog :focus-visible { outline:2px solid #ffc581; outline-offset:2px; }
+.voyage-ui button:hover,.viewpoints summary:hover,.voyage-dialog button:hover { background:#26374a; }
+.voyage-camera {
+  position:absolute; right:clamp(1rem,4vw,3.5rem); bottom:clamp(1.25rem,5vw,3rem);
+  display:grid; place-items:center; backdrop-filter:blur(11px);
+}
+.voyage-camera span { position:relative; width:1.04rem; height:.72rem; border:1px solid currentColor; border-radius:.18rem; }
+.voyage-camera span::before { content:""; position:absolute; inset:.13rem .29rem; border:1px solid currentColor; border-radius:50%; }
+.voyage-camera span::after { content:""; position:absolute; width:.29rem; height:.13rem; top:-.18rem; left:.16rem; background:currentColor; border-radius:.1rem; }
+.viewpoints {
+  position:absolute; top:clamp(1rem,3.5vw,2.1rem); left:50%; translate:-50% 0;
+  display:flex; align-items:center; gap:.35rem; padding:.27rem;
+  border-radius:2rem; background:#10141bbb; border:1px solid #e6b68644; backdrop-filter:blur(12px);
+}
+.viewpoints summary { display:grid; place-items:center; list-style:none; font-size:.72rem; border:none; background:transparent; }
+.viewpoints > div { display:flex; gap:.25rem; }
+.viewpoints button { border-radius:50%; min-width:1.95rem; min-height:1.95rem; font-size:.76rem; }
+.viewpoints button.selected { color:#ffdc9b; border-color:#ffcb7a; background:#523b28d9; }
+.voyage-notice {
+  position:absolute; top:clamp(4.6rem,8vw,6.3rem); left:50%; translate:-50% 0;
+  border:1px solid #e6b68668; border-radius:1.5rem; background:#13202fee; color:#ffe5a9;
+  padding:.44rem .77rem; font-size:.78rem; max-width:85%; text-align:center; backdrop-filter:blur(9px);
+}
+.capture-preview {
+  position:absolute; bottom:clamp(4.3rem,9vw,6.4rem); right:clamp(1rem,4vw,3.5rem);
+  width:min(10.5rem,42vw); padding:.36rem; border-radius:.35rem; background:#192431ed; border:1px solid #dfbd895e;
+  color:#ffebcb; font-size:.72rem; text-align:center;
+}
+.capture-preview img { display:block; width:100%; margin-bottom:.3rem; }
+.capture-flash { position:absolute; inset:0; background:#fff5dd; pointer-events:none; }
+.touch-flight {
+  position:absolute; left:clamp(1rem,4vw,3.5rem); bottom:8.2rem;
+  display:flex; gap:.6rem; align-items:flex-end; touch-action:none;
+}
+.touch-flight[hidden],.touch-elevation[hidden] {display:none}
+.touch-stick {
+  display:grid; place-items:center; width:5.1rem; height:5.1rem; border-radius:50%; touch-action:none;
+  border:1px solid #fde1bb59; background:#151c2977; backdrop-filter:blur(6px);
+}
+.touch-stick span { width:2.1rem; height:2.1rem; border:1px solid #ffd59ba2; background:#b9895c83; border-radius:50%; pointer-events:none; }
+.touch-elevation { display:flex; flex-direction:column; gap:.31rem; }
+.touch-elevation button { touch-action:none; min-width:2.75rem; min-height:2.75rem; }
+.voyage-dialog {
+  color:#f9ebdb; background:#151f2df2; border:1px solid #dfbd8978; padding:0;
+  width:min(33rem, calc(100vw - 1.6rem)); max-height:calc(100dvh - 1.6rem);
+  border-radius:.9rem; box-shadow:0 20px 90px #02060dcc; backdrop-filter:blur(18px);
+}
+.voyage-dialog::backdrop { background:#060a13b9; backdrop-filter:blur(5px); }
+.voyage-dialog[open] { animation: dialog-in .23s ease-out; }
+@keyframes dialog-in { from { opacity:0; transform:translateY(9px) scale(.97); } to { opacity:1; transform:none; } }
+.voyage-dialog-body { padding:clamp(1rem,4vw,1.55rem); }
+.voyage-dialog h2 { margin:0 0 1.05rem; font-size:1.27rem; color:#ffe3b3; }
+.voyage-dialog label { display:block; margin:.64rem 0; font-size:.84rem; }
+.voyage-dialog input,.voyage-dialog textarea {
+  display:block; width:100%; margin-top:.36rem; padding:.54rem .65rem; color:inherit;
+  background:#0d1724; border:1px solid #9e9ca061; border-radius:.38rem; font:inherit;
+}
+.voyage-dialog input[hidden] { display:none; }
+.voyage-dialog textarea { resize:vertical; }
+.voyage-dialog button { padding:.35rem .72rem; font-size:.8rem; }
+.voyage-dialog button[data-copy] { background:#4c3527; border-color:#f9c18da0; }
+.dialog-feedback { min-height:1.2em; color:#ffe0a1; margin:.55rem 0; font-size:.8rem; }
+.dialog-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+.photo-dialog { width:min(30rem,calc(100vw - 1.6rem)); }
+.photo-dialog figure { margin:0 auto .8rem; background:#ead9bf; color:#493847; padding:.65rem; border-radius:.2rem; text-align:center; }
+.photo-dialog img { display:block; max-width:100%; max-height:56dvh; margin:auto; }
+.photo-dialog figcaption { font:italic .85rem/1.5 "Segoe Print","Microsoft YaHei",serif; padding:.55rem .3rem .08rem; }
+@media (prefers-reduced-motion:reduce) { .voyage-dialog[open] { animation:none; } }
+@media (max-width:640px) {
+  .identity { top:.75rem; left:.8rem; gap:.46rem; }
+  .identity .orbit { scale:.75; }
+  .status { top:.8rem; right:.8rem; font-size:.64rem; }
+  .hud-shortcut {display:none}
+  .viewpoints { top:3.36rem; }
+  .viewpoints button { min-height:2.35rem; min-width:2.35rem; }
+  .voyage-notice { top:6.63rem; }
+  .controls { bottom:max(.65rem,env(safe-area-inset-bottom)); left:.7rem; right:3.55rem; }
+  .control-bar { padding:.24rem; gap:.23rem; }
+  .control-bar button { padding:.2rem .29rem; min-height:2.4rem; font-size:.66rem; gap:.17rem; }
+  .controls .hint {display:none}
+  .controls kbd {font-size:.64rem; padding:.08rem .18rem}
+  .voyage-camera {bottom:max(.75rem,env(safe-area-inset-bottom));right:.66rem;min-width:2.55rem;min-height:2.55rem}
+  .touch-flight { bottom:6.05rem;left:.75rem }
+  .action-hint { bottom:clamp(10.5rem,23vh,12rem); font-size:.72rem; }
+  .capture-preview {bottom:5.8rem; right:.7rem}
+}
+@media (max-height:510px) and (pointer:coarse) {
+  .touch-flight {bottom:3.6rem}
+  .touch-stick {width:3.8rem;height:3.8rem}
+  .action-hint {bottom:5rem}
+}
+
+@supports (transition-behavior:allow-discrete) {
+  .voyage-dialog {
+    opacity:0; transform:translateY(9px) scale(.97);
+    transition:opacity .22s ease,transform .22s ease,display .22s allow-discrete,overlay .22s allow-discrete;
+  }
+  .voyage-dialog[open] { opacity:1; transform:none; animation:none; }
+  @starting-style { .voyage-dialog[open] { opacity:0; transform:translateY(9px) scale(.97); } }
+}
+@media (prefers-reduced-motion:reduce) { .voyage-dialog {transition:none} }
