@@ -52,6 +52,7 @@ export const musicTitles = ['《平安夜》 Silent Night','《铃儿响叮当�
 
 export class AudioFX {
   private context?: AudioContext
+  private backgrounded = false
   private output?: GainNode
   private noise?: AudioBuffer
   private unlock?: Promise<void>
@@ -214,8 +215,15 @@ export class AudioFX {
 
   get audible() { return this.enabled }
 
+  setBackgrounded(hidden:boolean) {
+    this.backgrounded=hidden
+    const context=this.context
+    if(!context||context.state==='closed')return
+    void (hidden ? context.suspend() : context.resume()).catch(()=>{})
+  }
+
   prime() {
-    if (!this.enabled || typeof AudioContext === 'undefined' || navigator.userActivation?.isActive === false) return
+    if (this.backgrounded || !this.enabled || typeof AudioContext === 'undefined' || navigator.userActivation?.isActive === false) return
     try {
       if (!this.context) {
         const context = new AudioContext()
@@ -260,7 +268,7 @@ export class AudioFX {
 
   private schedule(sound: Sound) {
     const context = this.context
-    if (!context || context.state !== 'running') return
+    if (this.backgrounded || !context || context.state !== 'running') return
     const t = context.currentTime + .011
     switch (sound) {
       case 'gift':

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { MobileViewport } from './MobileViewport'
 
 export type CameraMode = 'cabin' | 'eva' | 'returning'
 
@@ -40,6 +41,7 @@ export class CameraController {
     private readonly canStandAt: (x: number, z: number) => boolean,
     private readonly activate: (event: PointerEvent) => boolean,
     private readonly openViewport: (action: () => void) => void,
+    private readonly viewport: MobileViewport,
   ) {
     camera.position.copy(spawn)
     camera.lookAt(focus)
@@ -57,21 +59,25 @@ export class CameraController {
     window.addEventListener('keyup', (event) => this.held.delete(event.code))
     window.addEventListener('blur', () => this.clearInput())
     document.addEventListener('visibilitychange', () => this.clearInput())
+    if(viewport.mobile)window.addEventListener('resize',()=>this.clearInput())
 
     canvas.addEventListener('pointerdown', (event) => {
       if (this.suspended || this.travel || !event.isPrimary || event.button !== 0 || document.pointerLockElement === canvas) return
-      this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, distance: 0, startedAt: event.timeStamp }
+      const {x,y}=viewport.point(event,canvas.getBoundingClientRect())
+      this.drag = { id: event.pointerId, x, y, distance: 0, startedAt: event.timeStamp }
       canvas.setPointerCapture(event.pointerId)
     })
     canvas.addEventListener('pointermove', (event) => {
       if (this.suspended || this.travel) return
       if (document.pointerLockElement === canvas) {
-        this.look(event.movementX, event.movementY)
+        if(viewport.rotated)this.look(event.movementY,-event.movementX)
+        else this.look(event.movementX,event.movementY)
       } else if (this.drag?.id === event.pointerId) {
-        const dx = event.clientX - this.drag.x
-        const dy = event.clientY - this.drag.y
-        this.drag.x = event.clientX
-        this.drag.y = event.clientY
+        const {x,y}=viewport.point(event,canvas.getBoundingClientRect())
+        const dx = x - this.drag.x
+        const dy = y - this.drag.y
+        this.drag.x = x
+        this.drag.y = y
         this.drag.distance += Math.hypot(dx, dy)
         if (this.drag.distance > 4) this.look(dx, dy)
       }
@@ -85,7 +91,8 @@ export class CameraController {
       const drag = this.drag
       if (drag?.id !== event.pointerId) return
       this.drag = undefined
-      if (event.timeStamp - drag.startedAt > 550 || drag.distance > 4 || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 4) return
+      const {x,y}=viewport.point(event,canvas.getBoundingClientRect())
+      if (event.timeStamp - drag.startedAt > 550 || drag.distance > 4 || Math.hypot(x - drag.x, y - drag.y) > 4) return
       if (!this.activate(event) && event.pointerType === 'mouse') this.lockPointer()
     })
     canvas.addEventListener('lostpointercapture', () => { this.drag = undefined })

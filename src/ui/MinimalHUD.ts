@@ -10,7 +10,7 @@ export class MinimalHUD {
   private readonly action: HTMLElement
   private readonly reticle: HTMLElement
 
-  constructor(container: HTMLElement, actions: Record<Action, () => void>) {
+  constructor(container: HTMLElement, actions: Record<Action, () => void>, mobile: boolean) {
     const root = document.createElement('div')
     this.root = root
     root.className = 'hud'
@@ -49,7 +49,7 @@ export class MinimalHUD {
       })
     }
     toolbar.addEventListener('keydown', event => {
-      const order = buttons.filter(button => !button.disabled)
+      const order = [...toolbar.querySelectorAll('button')].filter(button => !button.disabled)
       const index = order.indexOf(document.activeElement as HTMLButtonElement)
       const directions: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }
       const direction = directions[event.key]
@@ -60,6 +60,33 @@ export class MinimalHUD {
         : event.key === 'Home' ? 0 : order.length - 1
       order[next]?.focus()
     })
+    if(mobile){
+      const menu=document.createElement('button')
+      menu.type='button'
+      menu.className='mobile-menu'
+      menu.textContent='☰'
+      menu.setAttribute('aria-label','功能菜单')
+      menu.setAttribute('aria-controls','mobile-control-bar')
+      menu.setAttribute('aria-expanded','false')
+      toolbar.id='mobile-control-bar'
+      toolbar.hidden=true
+      this.buttons.sound.tabIndex=0
+      toolbar.after(menu,this.buttons.sound)
+      const setOpen=(open:boolean)=>{
+        toolbar.hidden=!open
+        menu.setAttribute('aria-expanded',String(open))
+      }
+      menu.addEventListener('click',()=>setOpen(toolbar.hasAttribute('hidden')))
+      root.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&!toolbar.hidden){
+          setOpen(false)
+          menu.focus()
+        }
+      })
+      document.addEventListener('pointerdown',event=>{
+        if(event.target!==menu&&!toolbar.contains(event.target as Node))setOpen(false)
+      })
+    }
     container.append(root)
     this.setMode('cabin')
   }

@@ -308,3 +308,54 @@ canvas.can-interact { cursor: pointer; }
   @starting-style { .voyage-dialog[open] { opacity:0; transform:translateY(9px) scale(.97); } }
 }
 @media (prefers-reduced-motion:reduce) { .voyage-dialog {transition:none} }
+
+#app.touch-viewport {
+  position:fixed; inset:0; width:100dvw; height:100dvh;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-right:env(safe-area-inset-right,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);
+}
+#app.forced-landscape {
+  inset:50% auto auto 50%; width:100dvh; height:100dvw;
+  translate:-50% -50%; rotate:90deg;
+  --safe-top:env(safe-area-inset-right,0px);
+  --safe-right:env(safe-area-inset-bottom,0px);
+  --safe-bottom:env(safe-area-inset-left,0px);
+  --safe-left:env(safe-area-inset-top,0px);
+}
+/* Modal dialogs enter their own top layer and need the same rotation separately. */
+.forced-landscape .voyage-dialog {
+  rotate:90deg; width:min(33rem,calc(100dvh - 1.6rem));
+  max-height:calc(100dvw - 1.6rem - var(--safe-top) - var(--safe-bottom));
+}
+.forced-landscape .photo-dialog img { max-height:46dvw; }
+.touch-viewport .identity { top:max(.55rem,var(--safe-top)); left:max(.7rem,var(--safe-left)); }
+.touch-viewport .identity p,.touch-viewport .hud-shortcut,.touch-viewport .hint,.touch-viewport kbd { display:none; }
+.touch-viewport .status { top:max(.55rem,var(--safe-top)); right:max(.7rem,var(--safe-right)); }
+.touch-viewport .viewpoints { top:max(.45rem,var(--safe-top)); }
+.touch-viewport .hunt-capsule { top:calc(max(.55rem,var(--safe-top)) + 2.45rem); right:max(.7rem,var(--safe-right)); }
+.touch-viewport .voyage-notice { top:calc(max(.45rem,var(--safe-top)) + 3rem); }
+.touch-viewport .controls {
+  left:auto; right:max(.7rem,var(--safe-right)); bottom:max(.62rem,var(--safe-bottom));
+  display:flex; gap:.38rem; align-items:center;
+}
+.touch-viewport .control-bar {
+  position:absolute; right:0; bottom:calc(100% + .4rem);
+  display:grid; gap:.28rem; max-width:none; padding:.35rem; pointer-events:auto;
+}
+.touch-viewport .control-bar[hidden] { display:none; }
+.touch-viewport .control-bar button { min-height:2.2rem; font-size:.78rem; }
+.touch-viewport .control-bar .voyage-camera { position:static; width:auto; justify-content:start; }
+.touch-viewport .controls > button {
+  width:2.75rem; height:2.75rem; padding:0; justify-content:center; gap:0;
+  background:#17171ba8; letter-spacing:0; touch-action:manipulation;
+}
+.touch-viewport .mobile-menu { font-size:1.18rem; }
+.touch-viewport .controls > [data-action="sound"] span { font-size:0; }
+.touch-viewport .controls > [data-action="sound"] span::before { content:"♪"; font-size:1.35rem; }
+.touch-viewport .controls > [data-action="sound"][aria-pressed="false"] span::before { text-decoration:line-through; opacity:.65; }
+.touch-viewport .touch-flight { left:max(.7rem,var(--safe-left)); bottom:max(.62rem,var(--safe-bottom)); }
+.touch-viewport .touch-stick { width:3.65rem; height:3.65rem; background:#121a254d; backdrop-filter:none; }
+.touch-viewport .touch-stick span { width:1.45rem; height:1.45rem; opacity:.69; }
+.touch-viewport .action-hint { bottom:calc(max(.62rem,var(--safe-bottom)) + 3rem); }

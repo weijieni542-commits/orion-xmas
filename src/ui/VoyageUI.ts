@@ -1,6 +1,7 @@
 import type { CameraController, CameraMode } from '../core/CameraController'
 import type { SceneManager } from '../core/SceneManager'
 import type { GreetingCard } from '../scene/GreetingCard'
+import type { MobileViewport } from '../core/MobileViewport'
 import { clueDetails, clueLimit, decodeHunt, encodeHunt, type ClueNumber, type HuntClues } from './GiftHunt'
 
 export class VoyageUI {
@@ -25,6 +26,7 @@ export class VoyageUI {
     private readonly greeting: GreetingCard,
     capture: () => void,
     private readonly playClue: (clue: ClueNumber) => void,
+    private readonly viewport: MobileViewport,
   ) {
     this.extra = document.createElement('div')
     this.extra.className='voyage-ui'
@@ -53,7 +55,12 @@ export class VoyageUI {
     this.notice=this.extra.querySelector('.voyage-notice')!
     this.preview=this.extra.querySelector('.capture-preview')!
     this.previewImage=this.preview.querySelector('img')!
-    this.extra.querySelector('.voyage-camera')!.addEventListener('click',capture)
+    const photo=this.extra.querySelector<HTMLButtonElement>('.voyage-camera')!
+    photo.addEventListener('click',capture)
+    if(viewport.mobile){
+      photo.replaceChildren('保存太空拍立得')
+      app.querySelector('.control-bar')?.append(photo)
+    }
     this.extra.querySelectorAll('.viewpoints button').forEach((button,i)=>button.addEventListener('click',()=>this.go(i)))
     this.bindTouch()
 
@@ -341,8 +348,9 @@ export class VoyageUI {
     let pointer:number|undefined
     const move=(event:PointerEvent)=>{
       if(pointer!==event.pointerId)return
-      const rect=stick.getBoundingClientRect(), scale=rect.width*.37
-      let x=(event.clientX-rect.left-rect.width/2)/scale,z=(rect.top+rect.height/2-event.clientY)/scale
+      const point=this.viewport.point(event,stick.getBoundingClientRect())
+      const scale=point.width*.37
+      let x=(point.x-point.width/2)/scale,z=(point.height/2-point.y)/scale
       const length=Math.max(1,Math.hypot(x,z));x/=length;z/=length
       handle.style.transform=`translate(${x*scale}px,${-z*scale}px)`
       this.camera.setTouch(x,z)

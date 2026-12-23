@@ -12,17 +12,20 @@ import { CabinEasterEggs } from './effects/CabinEasterEggs'
 import { VoyageExtras } from './effects/VoyageExtras'
 import { VoyageUI } from './ui/VoyageUI'
 import { InteractionManager } from './core/InteractionManager'
+import { MobileViewport } from './core/MobileViewport'
 
 const app = document.querySelector<HTMLElement>('#app')!
 
 function start() {
-  const manager = new SceneManager(app)
+  const screen = new MobileViewport(app)
+  const manager = new SceneManager(app,screen.mobile)
   const cabin = buildCabin()
   const viewport=cabin.object.getObjectByName('PanoramicViewport')!
   const furniture = buildFurniture()
   manager.scene.add(cabin.object, furniture.object)
   const space = new SpaceExterior(manager.scene)
   const audio = new AudioFX()
+  if(screen.mobile)document.addEventListener('visibilitychange',()=>audio.setBackgrounded(document.hidden))
   let privacyClosed=false
   let privacyTime=0
   let afterOpening:(()=>void)|undefined
@@ -60,7 +63,7 @@ function start() {
     },
     sound: () => hud.setToggle('sound', audio.toggle()),
   }
-  const hud = new MinimalHUD(app, actions)
+  const hud = new MinimalHUD(app, actions, screen.mobile)
   const canvas = manager.renderer.domElement
   const effects = new GaussianFX(manager.camera)
   manager.scene.add(effects.object)
@@ -76,13 +79,13 @@ function start() {
     else if(kind==='privacy-switch')togglePrivacy()
     else if(kind==='warp-lever')warp()
     else if(kind!=='viewport-window'||(!privacyClosed&&privacyTime===0))extras.activate(kind,target)
-  }, () => voyage.scheduleClue(2))
+  }, () => voyage.scheduleClue(2), screen)
   const gravity = new ZeroGravitySystem(manager.scene, interactions.dynamicFloatables)
   const controller = new CameraController(manager.camera, canvas, mode => {hud.setMode(mode);voyage.setMode(mode)}, 
-    furniture.canStandAt, event => interactions.activate(event), openViewport)
+    furniture.canStandAt, event => interactions.activate(event), openViewport, screen)
 
   const photograph=()=>{audio.play('shutter');voyage.photograph(manager,space.region)}
-  const voyage=new VoyageUI(app,controller,furniture.greeting,photograph,clue=>audio.play(clue===1?'wish':'celebrate'))
+  const voyage=new VoyageUI(app,controller,furniture.greeting,photograph,clue=>audio.play(clue===1?'wish':'celebrate'),screen)
   const extras=new VoyageExtras(manager.scene,furniture.object,manager,space,audio,voyage,()=>gravity.active,()=>interactions.collected)
 
   window.addEventListener('pointerdown', () => audio.prime(), { capture: true })

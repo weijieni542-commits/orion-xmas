@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GaussianFX } from '../effects/GaussianFX'
 import { buildBlindBoxToy } from '../scene/BlindBoxToys'
 import type { Sound } from './AudioFX'
+import type { MobileViewport } from './MobileViewport'
 
 const prompts = {
   'gift-box': '点击拆开盲盒',
@@ -70,6 +71,7 @@ export class InteractionManager {
     private readonly play: (sound: Sound) => void,
     private readonly hiddenAction: (kind: HiddenAction, target:T.Object3D) => void,
     private readonly onCollectionCelebration: () => void,
+    private readonly viewport: MobileViewport,
   ) {
     this.ray.far = 14
     this.loose.name = 'ReleasedChristmasObjects'
@@ -185,10 +187,9 @@ export class InteractionManager {
   }
 
   private setPointer(event: PointerEvent) {
-    const bounds = this.canvas.getBoundingClientRect()
-    const x = event.clientX - bounds.left, y = event.clientY - bounds.top
-    this.pointerKnown = x >= 0 && x <= bounds.width && y >= 0 && y <= bounds.height
-    if (this.pointerKnown) this.pointer.set(x / bounds.width * 2 - 1, 1 - y / bounds.height * 2)
+    const { x, y, width, height } = this.viewport.point(event,this.canvas.getBoundingClientRect())
+    this.pointerKnown = width > 0 && height > 0 && x >= 0 && x <= width && y >= 0 && y <= height
+    if (this.pointerKnown) this.pointer.set(x / width * 2 - 1, 1 - y / height * 2)
   }
 
   private pick() {
