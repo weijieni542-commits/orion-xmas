@@ -51,7 +51,7 @@ export class CabinEasterEggs {
   activate(kind: HiddenAction) {
     switch (kind) {
       case 'hologram': this.aurora.toggle(); break
-      case 'santa-badge': this.sleigh.trigger(); break
+      case 'santa-badge': return this.sleigh.trigger()
       case 'gramophone': this.announce(this.audio.toggleGramophone()); break
     }
   }

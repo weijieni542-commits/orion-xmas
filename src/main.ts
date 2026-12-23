@@ -55,6 +55,7 @@ function start() {
       interactions.reset()
       eggs.reset()
       extras.reset()
+      voyage.replayHunt()
       hud.setToggle('gravity', false)
     },
     sound: () => hud.setToggle('sound', audio.toggle()),
@@ -68,17 +69,20 @@ function start() {
     canvas.classList.toggle('can-interact', Boolean(label) && !locked)
     hud.setAction(voyage.modalOpen ? '' : label, locked)
   }, () => gravity.controlling, sound => audio.play(sound), (kind,target) => {
-    if(kind==='hologram'||kind==='santa-badge'||kind==='gramophone')eggs.activate(kind)
+    if(kind==='santa-badge'){
+      if(eggs.activate(kind))voyage.scheduleClue(1)
+    }
+    else if(kind==='hologram'||kind==='gramophone')eggs.activate(kind)
     else if(kind==='privacy-switch')togglePrivacy()
     else if(kind==='warp-lever')warp()
     else if(kind!=='viewport-window'||(!privacyClosed&&privacyTime===0))extras.activate(kind,target)
-  })
+  }, () => voyage.scheduleClue(2))
   const gravity = new ZeroGravitySystem(manager.scene, interactions.dynamicFloatables)
   const controller = new CameraController(manager.camera, canvas, mode => {hud.setMode(mode);voyage.setMode(mode)}, 
     furniture.canStandAt, event => interactions.activate(event), openViewport)
 
   const photograph=()=>{audio.play('shutter');voyage.photograph(manager,space.region)}
-  const voyage=new VoyageUI(app,controller,furniture.greeting,photograph)
+  const voyage=new VoyageUI(app,controller,furniture.greeting,photograph,clue=>audio.play(clue===1?'wish':'celebrate'))
   const extras=new VoyageExtras(manager.scene,furniture.object,manager,space,audio,voyage,()=>gravity.active,()=>interactions.collected)
 
   window.addEventListener('pointerdown', () => audio.prime(), { capture: true })

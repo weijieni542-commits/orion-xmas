@@ -1,6 +1,7 @@
 import type { CameraController, CameraMode } from '../core/CameraController'
 import type { SceneManager } from '../core/SceneManager'
 import type { GreetingCard } from '../scene/GreetingCard'
+import { clueDetails, clueLimit, decodeHunt, encodeHunt, type ClueNumber, type HuntClues } from './GiftHunt'
 
 export class VoyageUI {
   private readonly extra: HTMLElement
@@ -11,12 +12,19 @@ export class VoyageUI {
   private noticeTimer = 0
   private previewTimer = 0
   private previewURL?: string
+  private hunt?: { clues: HuntClues; key:string; unlocked:Set<ClueNumber> }
+  private capsule?: HTMLButtonElement
+  private readonly clueTimers = new Map<ClueNumber, number>()
+  private readonly seenClues = new Set<ClueNumber>()
+  private readonly pendingClues: ClueNumber[] = []
+  private hudHidden = false
 
   constructor(
     private readonly app: HTMLElement,
     private readonly camera: CameraController,
     private readonly greeting: GreetingCard,
     capture: () => void,
+    private readonly playClue: (clue: ClueNumber) => void,
   ) {
     this.extra = document.createElement('div')
     this.extra.className='voyage-ui'
@@ -63,8 +71,13 @@ export class VoyageUI {
       this.dialog.addEventListener('pointerdown',event=>{beganOutside=outside(event)})
       this.dialog.addEventListener('click',event=>{if(beganOutside&&outside(event))this.dialog.close()})
     }
-    this.dialog.addEventListener('close',()=>{ this.camera.suspend(false); this.app.querySelector('canvas')?.focus() })
+    this.dialog.addEventListener('close',()=>{
+      this.camera.suspend(false)
+      this.app.querySelector('canvas')?.focus()
+      this.showPendingClue()
+    })
     app.append(this.dialog)
+    this.loadHunt(new URL(location.href))
   }
 
   get modalOpen() { return this.dialog.open }
@@ -79,7 +92,96 @@ export class VoyageUI {
   }
 
   setHidden(hidden:boolean) {
+    this.hudHidden=hidden
     if(hidden){this.camera.setTouch(0,0);this.camera.setElevation(0)}
+    else this.showPendingClue()
+  }
+
+  private loadHunt(url:URL) {
+    const clues=decodeHunt(url.searchParams.get('hunt'))
+    const key=clues ? 'orion-xmas:hunt:'+encodeHunt(clues) : undefined
+    if(key===this.hunt?.key)return
+    this.replayHunt()
+    this.capsule?.remove()
+    this.capsule=undefined
+    this.hunt=undefined
+    if(!clues||!key)return
+    const unlocked=new Set<ClueNumber>()
+    try {
+      const saved=localStorage.getItem(key)
+      for(const number of [1,2] as const)if(saved?.includes(String(number)))unlocked.add(number)
+    } catch { /* Progress remains available for this session. */ }
+    for(const number of unlocked)this.seenClues.add(number)
+    this.hunt={clues,key,unlocked}
+    const capsule=document.createElement('button')
+    capsule.className='hunt-capsule'
+    capsule.type='button'
+    capsule.setAttribute('aria-haspopup','dialog')
+    capsule.addEventListener('click',()=>this.openClues())
+    this.capsule=capsule
+    this.extra.append(capsule)
+    this.updateCapsule()
+  }
+
+  private updateCapsule() {
+    if(this.capsule&&this.hunt)this.capsule.textContent='🎁 礼物线索 '+this.hunt.unlocked.size+'/2'
+  }
+
+  replayHunt() {
+    for(const timer of this.clueTimers.values())window.clearTimeout(timer)
+    this.clueTimers.clear()
+    this.seenClues.clear()
+    this.pendingClues.length=0
+  }
+
+  scheduleClue(number:ClueNumber) {
+    const hunt=this.hunt
+    if(!hunt||this.seenClues.has(number)||this.clueTimers.has(number))return
+    this.clueTimers.set(number,window.setTimeout(()=>{
+      this.clueTimers.delete(number)
+      hunt.unlocked.add(number)
+      this.seenClues.add(number)
+      try { localStorage.setItem(hunt.key,[...hunt.unlocked].join('')) } catch { /* Keep in-memory progress. */ }
+      this.updateCapsule()
+      this.pendingClues.push(number)
+      this.showPendingClue()
+    },number===1 ? 2500 : 1500))
+  }
+
+  private showPendingClue() {
+    if(this.hudHidden||this.modalOpen)return
+    const number=this.pendingClues.shift()
+    if(number===undefined)return
+    this.openClues(number)
+    this.playClue(number)
+  }
+
+  private openClues(revealed?:ClueNumber) {
+    if(!this.hunt||this.modalOpen)return
+    this.dialog.className='voyage-dialog hunt-dialog'
+    this.dialog.innerHTML=`
+      <section class="voyage-dialog-body">
+        <h2 id="voyage-dialog-title"></h2>
+        <div data-clues></div>
+        <div class="dialog-actions"><button type="button" data-close autofocus>关闭</button></div>
+      </section>`
+    this.dialog.querySelector('h2')!.textContent=revealed ? clueDetails[revealed].title : '礼物线索档案'
+    const list=this.dialog.querySelector('[data-clues]')!
+    for(const number of revealed ? [revealed] : [1,2] as const){
+      const entry=document.createElement('section')
+      entry.className='hunt-entry'
+      const body=document.createElement('p')
+      const unlocked=this.hunt.unlocked.has(number)
+      if(!revealed){
+        const title=document.createElement('h3')
+        title.textContent='线索 '+number+(unlocked ? '' : ' · 信号加密中')
+        entry.append(title)
+      }
+      body.textContent=unlocked ? this.hunt.clues[number===1 ? 'c1' : 'c2'] : clueDetails[number].hint
+      entry.append(body)
+      list.append(entry)
+    }
+    this.showDialog()
   }
 
   announce(message:string) {
@@ -90,12 +192,20 @@ export class VoyageUI {
   }
 
   openGreeting() {
-    this.dialog.classList.remove('photo-dialog')
+    this.dialog.className='voyage-dialog'
     this.dialog.innerHTML=`
       <section class="voyage-dialog-body">
         <h2 id="voyage-dialog-title">定制圣诞贺卡</h2>
         <label>收件人（To）<input name="to" maxlength="96" autocomplete="off" autofocus></label>
         <label>祝福语（Message）<textarea name="msg" maxlength="240" rows="4"></textarea></label>
+        <details class="hunt-fields">
+          <summary>附带 2 条现实礼物寻宝线索（仅此链接可见）</summary>
+          <label class="hunt-opt-in"><input type="checkbox" name="includeHunt"> 在专属链接中加入线索</label>
+          <fieldset hidden>
+            <label>线索 1（雪橇彩蛋触发）<textarea name="clue1" maxlength="${clueLimit}" rows="2"></textarea></label>
+            <label>线索 2（集齐盲盒触发）<textarea name="clue2" maxlength="${clueLimit}" rows="2"></textarea></label>
+          </fieldset>
+        </details>
         <input class="share-address" aria-label="专属链接" readonly hidden>
         <p class="dialog-feedback" role="status"></p>
         <div class="dialog-actions">
@@ -105,11 +215,20 @@ export class VoyageUI {
         </div>
       </section>`
     const to=this.dialog.querySelector<HTMLInputElement>('[name=to]')!
-    const msg=this.dialog.querySelector<HTMLTextAreaElement>('textarea')!
+    const msg=this.dialog.querySelector<HTMLTextAreaElement>('[name=msg]')!
+    const include=this.dialog.querySelector<HTMLInputElement>('[name=includeHunt]')!
+    const clue1=this.dialog.querySelector<HTMLTextAreaElement>('[name=clue1]')!
+    const clue2=this.dialog.querySelector<HTMLTextAreaElement>('[name=clue2]')!
+    const fields=this.dialog.querySelector('fieldset')!
     const link=this.dialog.querySelector<HTMLInputElement>('.share-address')!
     const feedback=this.dialog.querySelector<HTMLElement>('.dialog-feedback')!
     to.value=this.greeting.to
     msg.value=this.greeting.message
+    include.checked=Boolean(this.hunt)
+    fields.hidden=!include.checked
+    clue1.value=this.hunt?.clues.c1??''
+    clue2.value=this.hunt?.clues.c2??''
+    include.addEventListener('change',()=>{fields.hidden=!include.checked})
     for(const input of [to,msg])input.addEventListener('input',()=>{
       this.greeting.set(to.value,msg.value)
       feedback.textContent=''
@@ -124,7 +243,17 @@ export class VoyageUI {
     })
     this.dialog.querySelector('[data-copy]')!.addEventListener('click',async()=>{
       const url=this.greeting.shareURL()
+      if(include.checked){
+        const c1=clue1.value.trim(), c2=clue2.value.trim()
+        if(!c1||!c2){
+          feedback.textContent='请填写两条现实礼物线索'
+          ;(c1 ? clue2 : clue1).focus()
+          return
+        }
+        url.searchParams.set('hunt',encodeHunt({c1,c2}))
+      }else url.searchParams.delete('hunt')
       history.replaceState(history.state,'',url)
+      this.loadHunt(url)
       try {
         await navigator.clipboard.writeText(url.href)
         feedback.textContent='已复制，可直接发给朋友'
@@ -140,7 +269,7 @@ export class VoyageUI {
   }
 
   openPhoto(photo:HTMLCanvasElement,caption:string) {
-    this.dialog.classList.add('photo-dialog')
+    this.dialog.className='voyage-dialog photo-dialog'
     this.dialog.innerHTML=`
       <section class="voyage-dialog-body">
         <h2 id="voyage-dialog-title">太空拍立得</h2>

@@ -255,6 +255,25 @@ canvas.can-interact { cursor: pointer; }
 .photo-dialog figure { margin:0 auto .8rem; background:#ead9bf; color:#493847; padding:.65rem; border-radius:.2rem; text-align:center; }
 .photo-dialog img { display:block; max-width:100%; max-height:56dvh; margin:auto; }
 .photo-dialog figcaption { font:italic .85rem/1.5 "Segoe Print","Microsoft YaHei",serif; padding:.55rem .3rem .08rem; }
+.voyage-ui .hunt-capsule {
+  position:absolute; top:4.45rem; right:clamp(.8rem,3vw,2.75rem);
+  padding:.38rem .67rem; min-height:2.25rem; border-radius:2rem;
+  color:#ffe2ac; border-color:#e6b68678; background:#251f27e6; backdrop-filter:blur(10px);
+  font-size:.78rem; white-space:nowrap;
+}
+.hunt-dialog { background:#29212bdb; border-color:#efbb778c; }
+.hunt-entry {
+  margin:0 0 .8rem; padding:.7rem .85rem; border:1px solid #e6b68648;
+  border-radius:.55rem; background:#15162458; overflow-wrap:anywhere;
+}
+.hunt-entry h3 { margin:0 0 .35rem; color:#ffdda3; font-size:.93rem; }
+.hunt-entry p { margin:0; line-height:1.65; white-space:pre-wrap; }
+.hunt-fields { margin:.8rem 0; padding:.58rem .7rem; border:1px solid #dfbd8960; border-radius:.45rem; }
+.hunt-fields summary { color:#ffe0a1; cursor:pointer; font-size:.83rem; }
+.voyage-dialog .hunt-opt-in { display:flex; align-items:center; gap:.5rem; }
+.voyage-dialog .hunt-opt-in input { width:auto; margin:0; accent-color:#edbf81; }
+.hunt-fields fieldset { border:0; margin:0; padding:0; min-inline-size:0; }
+@media (max-width:640px) { .voyage-ui .hunt-capsule { top:6.5rem; } }
 @media (prefers-reduced-motion:reduce) { .voyage-dialog[open] { animation:none; } }
 @media (max-width:640px) {
   .identity { top:.75rem; left:.8rem; gap:.46rem; }

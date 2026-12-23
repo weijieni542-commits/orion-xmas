@@ -69,6 +69,7 @@ export class InteractionManager {
     private readonly isWeightless: () => boolean,
     private readonly play: (sound: Sound) => void,
     private readonly hiddenAction: (kind: HiddenAction, target:T.Object3D) => void,
+    private readonly onCollectionCelebration: () => void,
   ) {
     this.ray.far = 14
     this.loose.name = 'ReleasedChristmasObjects'
@@ -344,6 +345,7 @@ export class InteractionManager {
     }
     this.effects.triggerCelebration(new T.Vector3(0,1.69,-1.42))
     this.play('celebrate')
+    this.onCollectionCelebration()
   }
 
   private shakeTree(tree: T.Object3D) {
