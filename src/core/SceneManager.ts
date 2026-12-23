@@ -5,11 +5,20 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import { DynamicResolution } from './DynamicResolution'
 
 class MobileBloomPass extends UnrealBloomPass {
   override setSize(width:number,height:number) {
     super.setSize(Math.max(2,Math.round(width*.5)),Math.max(2,Math.round(height*.5)))
+  }
+}
+
+class MobileAntialiasPass extends ShaderPass {
+  constructor() { super(FXAAShader) }
+
+  override setSize(width:number,height:number) {
+    this.uniforms.resolution.value.set(1 / width, 1 / height)
   }
 }
 
@@ -37,6 +46,8 @@ export class SceneManager {
   private readonly viewportCenter = new THREE.Vector3()
   private readonly bloom: UnrealBloomPass
   private readonly resolution?: DynamicResolution
+  private renderRatio: number
+  private environmentTarget?: THREE.WebGLRenderTarget
   private readonly scanSurface = new THREE.MeshBasicMaterial({
     color: 0x104765, side: THREE.DoubleSide, transparent: true, opacity: .27,
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
@@ -68,10 +79,11 @@ export class SceneManager {
   private warpAmount = 0
   private renderTime = 0
 
-  constructor(container: HTMLElement, private readonly mobile: boolean) {
+  constructor(private readonly container: HTMLElement, private readonly mobile: boolean) {
     const { renderer, scene } = this
     scene.background = this.warmBackground
     const maximum=Math.min(window.devicePixelRatio,mobile ? 1.35 : 1.5)
+    this.renderRatio=maximum
     renderer.setPixelRatio(maximum)
     if(mobile)this.resolution=new DynamicResolution(maximum)
     const Bloom=mobile ? MobileBloomPass : UnrealBloomPass
@@ -86,7 +98,7 @@ export class SceneManager {
     renderer.domElement.tabIndex = -1
     container.append(renderer.domElement)
 
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 2 : 4 })
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : 4 })
     this.composer = new EffectComposer(renderer, target)
     this.composer.setPixelRatio(renderer.getPixelRatio())
     this.composer.addPass(new RenderPass(scene, this.camera))
@@ -94,12 +106,10 @@ export class SceneManager {
     this.composer.addPass(this.spatialBlur)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
+    if(mobile)this.composer.addPass(new MobileAntialiasPass())
 
-    const pmrem = new THREE.PMREMGenerator(renderer)
-    const room = new RoomEnvironment()
-    scene.environment = pmrem.fromScene(room, .08).texture
+    this.buildEnvironment()
     scene.environmentIntensity = .20
-    room.dispose();pmrem.dispose()
     scene.add(this.hemisphere)
     const exterior = new THREE.DirectionalLight(0xa5c8ff, .68)
     exterior.position.set(-8, 7, -13)
@@ -126,19 +136,33 @@ export class SceneManager {
     const overheadPool=new THREE.PointLight(0xffab6b,3.6,4.5,2)
     overheadPool.position.set(.41,2.58,-2.86);scene.add(overheadPool)
 
-    const resize = () => {
-      const { clientWidth: width, clientHeight: height } = container
-      this.camera.aspect = width / Math.max(height, 1)
-      this.camera.updateProjectionMatrix()
-      renderer.setSize(width, height)
-      this.composer.setSize(width, height)
-      this.resolution?.reset()
-    }
-    new ResizeObserver(resize).observe(container)
-    resize()
+    new ResizeObserver(()=>this.syncViewport()).observe(container)
+    this.syncViewport()
   }
 
   get scanning() { return this.wireframe }
+
+  syncViewport() {
+    const {clientWidth:width,clientHeight:height}=this.container
+    if(!width||!height)return
+    this.camera.aspect=width/height
+    this.camera.updateProjectionMatrix()
+    const canvas=this.renderer.domElement
+    if(canvas.style.width===width+'px'&&canvas.style.height===height+'px')return
+    this.renderer.setSize(width,height)
+    this.composer.setSize(width,height)
+    this.resolution?.reset()
+  }
+
+  private buildEnvironment() {
+    const pmrem=new THREE.PMREMGenerator(this.renderer)
+    const room=new RoomEnvironment()
+    this.environmentTarget?.dispose()
+    this.environmentTarget=pmrem.fromScene(room,.08)
+    this.scene.environment=this.environmentTarget.texture
+    room.dispose()
+    pmrem.dispose()
+  }
 
   dimOverhead(amount: number) {
     this.dimming=amount
@@ -229,16 +253,17 @@ export class SceneManager {
     })
   }
 
-  start(update: (dt: number) => void) {
+  start(update: (dt: number) => void, reportRecovery: (active:boolean) => void) {
     let previous: number | undefined
+    let contextLost=false
     const frame=(now:number)=>{
       const elapsed = previous === undefined ? 0 : (now - previous) / 1000
       previous = now
       if(this.resolution){
-        const current=this.renderer.getPixelRatio()
-        const next=this.resolution.sample(elapsed,current)
-        if(next!==current){
-          this.renderer.setPixelRatio(next)
+        const next=this.resolution.sample(elapsed,this.renderRatio)
+        if(next!==this.renderRatio){
+          // Keep the onscreen canvas stable while resizing offscreen render targets.
+          this.renderRatio=next
           this.composer.setPixelRatio(next)
         }
       }
@@ -247,13 +272,27 @@ export class SceneManager {
       if (this.wireframe) this.scanMeshes()
       this.renderFrame(dt)
     }
-    if(!this.mobile){this.renderer.setAnimationLoop(frame);return}
     const updateVisibility=()=>{
       previous=undefined
       this.resolution?.reset()
-      this.renderer.setAnimationLoop(document.hidden ? null : frame)
+      this.renderer.setAnimationLoop(contextLost || (this.mobile&&document.hidden) ? null : frame)
     }
-    document.addEventListener('visibilitychange',updateVisibility)
+    if(this.mobile)document.addEventListener('visibilitychange',updateVisibility)
+    this.renderer.domElement.addEventListener('webglcontextlost',event=>{
+      event.preventDefault()
+      contextLost=true
+      updateVisibility()
+      reportRecovery(true)
+    })
+    this.renderer.domElement.addEventListener('webglcontextrestored',()=>{
+      this.composer.reset()
+      this.composer.setPixelRatio(this.renderRatio)
+      this.renderer.shadowMap.needsUpdate=true
+      this.buildEnvironment()
+      contextLost=false
+      reportRecovery(false)
+      updateVisibility()
+    })
     updateVisibility()
   }
 }

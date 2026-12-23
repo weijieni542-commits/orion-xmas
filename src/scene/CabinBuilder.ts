@@ -82,7 +82,7 @@ function wood() {
   return map
 }
 
-export function buildCabin() {
+export function buildCabin(mobile=false) {
   const cabin = new THREE.Group()
   const graphite = solid(0x252b33)
   const panels = solid(0x615044, 0.27)
@@ -126,6 +126,8 @@ export function buildCabin() {
     },
   })
   lacquer.name='WalnutFloorReflection'
+  // The floor's clearcoat still reflects the environment on mobile.
+  lacquer.visible=!mobile
   lacquer.rotation.x=-Math.PI/2
   lacquer.position.y=.003
   const reflected = lacquer.material as THREE.ShaderMaterial
@@ -297,7 +299,7 @@ export function buildCabin() {
     object: cabin,
     updatePrivacy,
     update(time: number, warp=0, scanning=false, sector=0) {
-      lacquer.visible=!scanning
+      lacquer.visible=!mobile&&!scanning
       updateConsole(time,warp,sector)
       exhaust.uniforms.boost.value=warp
       cyan.color.setHex(0x7acfff).multiplyScalar(1+warp*3.1)

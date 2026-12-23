@@ -92,10 +92,15 @@ export class MinimalHUD {
   }
 
   toggleVisibility() {
-    this.root.hidden = !this.root.hidden
+    const hidden=!this.root.hidden
+    this.setHidden(hidden)
+    return hidden
+  }
+
+  setHidden(hidden:boolean) {
+    this.root.hidden = hidden
     if (this.root.hidden) this.root.querySelector<HTMLElement>('.hud-shortcut')!.hidden = true
     if (this.root.hidden && this.root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
-    return this.root.hidden
   }
 
   setToggle(action: 'gravity' | 'scan' | 'sound', active: boolean) {

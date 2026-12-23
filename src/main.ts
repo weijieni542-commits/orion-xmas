@@ -18,25 +18,44 @@ const app = document.querySelector<HTMLElement>('#app')!
 
 function start() {
   const screen = new MobileViewport(app)
-  const manager = new SceneManager(app,screen.mobile)
-  const cabin = buildCabin()
+  let manager: SceneManager
+  try {
+    manager=new SceneManager(app,screen.mobile)
+  } catch(error) {
+    console.error(error)
+    app.textContent='此浏览器无法启动 WebGL 2。请检查硬件加速设置后重新加载。'
+    app.classList.add('unsupported')
+    return
+  }
+  const cabin = buildCabin(screen.mobile)
   const viewport=cabin.object.getObjectByName('PanoramicViewport')!
   const furniture = buildFurniture()
   manager.scene.add(cabin.object, furniture.object)
   const space = new SpaceExterior(manager.scene)
   const audio = new AudioFX()
   if(screen.mobile)document.addEventListener('visibilitychange',()=>audio.setBackgrounded(document.hidden))
-  let privacyClosed=false
-  let privacyTime=0
+  let privacyClosed=screen.mobile
+  let privacyTime=privacyClosed ? 1.7 : 0
+  let curtainHint=screen.mobile
+  let introduced=false
+  const switchPanel=cabin.object.getObjectByName('BedsidePrivacySwitch')!
+  const hintPosition=switchPanel.position.clone()
+  cabin.updatePrivacy(privacyClosed?1:0,privacyClosed?1:0,privacyClosed)
   let afterOpening:(()=>void)|undefined
   const openViewport=(action:()=>void)=>{
     if(privacyTime===0&&!privacyClosed){action();return}
     privacyClosed=false
+    curtainHint=false
+    voyage.positionCurtainHint()
     afterOpening=action
   }
   const togglePrivacy=()=>{
     if(space.warping||controller.currentMode!=='cabin'||afterOpening)return
     privacyClosed=!privacyClosed
+    if(!privacyClosed){
+      curtainHint=false
+      voyage.positionCurtainHint()
+    }
     voyage.announce(privacyClosed?'休眠防护启动':'休眠防护解除')
   }
   const warp=()=>openViewport(()=>extras.warp())
@@ -52,7 +71,11 @@ function start() {
       audio.play('scan')
     },
     reset: () => {
-      privacyClosed=false
+      privacyClosed=screen.mobile
+      if(screen.mobile)privacyTime=1.7
+      curtainHint=screen.mobile
+      introduced=false
+      voyage.clearExploration()
       afterOpening=undefined
       gravity.reset()
       interactions.reset()
@@ -85,7 +108,13 @@ function start() {
     furniture.canStandAt, event => interactions.activate(event), openViewport, screen)
 
   const photograph=()=>{audio.play('shutter');voyage.photograph(manager,space.region)}
-  const voyage=new VoyageUI(app,controller,furniture.greeting,photograph,clue=>audio.play(clue===1?'wish':'celebrate'),screen)
+  const voyage=new VoyageUI(app,controller,furniture.greeting,photograph,clue=>audio.play(clue===1?'wish':'celebrate'),screen,()=>recoverKeyboard())
+  const recoverKeyboard=screen.bindKeyboardRecovery(()=>{
+    manager.syncViewport()
+    if(voyage.modalOpen)return
+    hud.setHidden(false)
+    voyage.restoreTouchControls()
+  })
   const extras=new VoyageExtras(manager.scene,furniture.object,manager,space,audio,voyage,()=>gravity.active,()=>interactions.collected)
 
   window.addEventListener('pointerdown', () => audio.prime(), { capture: true })
@@ -112,6 +141,10 @@ function start() {
     const ease=(value:number)=>{const t=Math.min(1,Math.max(0,value));return t*t*(3-2*t)}
     cabin.updatePrivacy(ease(privacyTime/.8),ease((privacyTime-.8)/.9),privacyClosed)
     viewport.userData.interactable=privacyClosed||privacyTime>0?undefined:'viewport-window'
+    if(screen.mobile&&!introduced&&before>0&&privacyTime===0){
+      introduced=true
+      voyage.introduceExploration()
+    }
     if(privacyTime===0&&afterOpening){
       const action=afterOpening
       afterOpening=undefined
@@ -127,13 +160,13 @@ function start() {
     extras.update(dt)
     cabin.update(time,space.warpStrength,manager.scanning,space.sectorIndex)
     manager.updateAtmosphere(dt,time,extras.ambience===0&&(privacyClosed||privacyTime>0)?1:extras.ambience,space.warpStrength,space.warpBlur)
+    if(curtainHint){
+      switchPanel.getWorldPosition(hintPosition)
+      hintPosition.y+=.20
+      voyage.positionCurtainHint(hintPosition.project(manager.camera))
+    }
     effects.update(dt)
-  })
+  }, lost=>voyage.announce(lost?'正在恢复 3D 画面…':'3D 画面已恢复',lost ? 0 : 2300))
 }
 
-if (document.createElement('canvas').getContext('webgl2')) {
-  start()
-} else {
-  app.textContent = '此浏览器无法启动 WebGL 2。请检查硬件加速设置后重新加载。'
-  app.classList.add('unsupported')
-}
+start()

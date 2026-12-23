@@ -22,6 +22,7 @@ export class CameraController {
   private readonly angles = new THREE.Euler(0, 0, 0, 'YXZ')
   private readonly forward = new THREE.Vector3()
   private readonly right = new THREE.Vector3()
+  private readonly touchLook = new THREE.Vector2()
   private readonly motion = new THREE.Vector3()
   private readonly returnFrom = new THREE.Vector3()
   private readonly returnFacing = new THREE.Quaternion()
@@ -79,7 +80,12 @@ export class CameraController {
         this.drag.x = x
         this.drag.y = y
         this.drag.distance += Math.hypot(dx, dy)
-        if (this.drag.distance > 4) this.look(dx, dy)
+        if (this.drag.distance > 4) {
+          if(viewport.mobile&&event.pointerType==='touch'){
+            this.touchLook.x+=dx*2.2
+            this.touchLook.y+=dy*2.2
+          }else this.look(dx,dy)
+        }
       }
     })
     canvas.addEventListener('pointerup', (event) => {
@@ -110,6 +116,7 @@ export class CameraController {
     this.held.clear()
     this.drag = undefined
     this.touch.set(0,0,0)
+    this.touchLook.set(0,0)
   }
 
   setTouch(x:number, z:number) { this.touch.x=x; this.touch.z=z }
@@ -193,6 +200,12 @@ export class CameraController {
       camera.quaternion.slerpQuaternions(this.returnFacing, this.homeFacing, t)
       if (this.returnTime === 1) this.finishReturn()
       return
+    }
+
+    if(this.touchLook.lengthSq()>.0001){
+      const fraction=1-Math.exp(-30*dt)
+      this.look(this.touchLook.x*fraction,this.touchLook.y*fraction)
+      this.touchLook.multiplyScalar(1-fraction)
     }
 
     const axis = (positive: string, negative: string) =>

@@ -19,6 +19,9 @@ export class VoyageUI {
   private readonly seenClues = new Set<ClueNumber>()
   private readonly pendingClues: ClueNumber[] = []
   private hudHidden = false
+  private readonly curtainHint?: HTMLElement
+  private readonly explorationHint?: HTMLElement
+  private explorationTimer=0
 
   constructor(
     private readonly app: HTMLElement,
@@ -27,6 +30,7 @@ export class VoyageUI {
     capture: () => void,
     private readonly playClue: (clue: ClueNumber) => void,
     private readonly viewport: MobileViewport,
+    private readonly onEditorClosed: () => void,
   ) {
     this.extra = document.createElement('div')
     this.extra.className='voyage-ui'
@@ -63,6 +67,18 @@ export class VoyageUI {
     }
     this.extra.querySelectorAll('.viewpoints button').forEach((button,i)=>button.addEventListener('click',()=>this.go(i)))
     this.bindTouch()
+    if(viewport.mobile){
+      this.curtainHint=document.createElement('span')
+      this.curtainHint.className='curtain-hint'
+      this.curtainHint.textContent='可开启窗帘'
+      this.curtainHint.hidden=true
+      this.explorationHint=document.createElement('p')
+      this.explorationHint.className='exploration-hint'
+      this.explorationHint.textContent='尝试点击互动你所看到的一切'
+      this.explorationHint.setAttribute('role','status')
+      this.explorationHint.hidden=true
+      this.extra.append(this.curtainHint,this.explorationHint)
+    }
 
     this.dialog=document.createElement('dialog')
     this.dialog.className='voyage-dialog'
@@ -79,8 +95,12 @@ export class VoyageUI {
       this.dialog.addEventListener('click',event=>{if(beganOutside&&outside(event))this.dialog.close()})
     }
     this.dialog.addEventListener('close',()=>{
+      if(this.dialog.classList.contains('greeting-editor')&&viewport.mobile){
+        if(this.dialog.parentElement!==app)app.append(this.dialog)
+        this.onEditorClosed()
+      }
       this.camera.suspend(false)
-      this.app.querySelector('canvas')?.focus()
+      this.app.querySelector('canvas')?.focus({preventScroll:true})
       this.showPendingClue()
     })
     app.append(this.dialog)
@@ -102,6 +122,32 @@ export class VoyageUI {
     this.hudHidden=hidden
     if(hidden){this.camera.setTouch(0,0);this.camera.setElevation(0)}
     else this.showPendingClue()
+  }
+
+  restoreTouchControls() {
+    this.extra.querySelector<HTMLElement>('.touch-flight')!.hidden=false
+    this.setHidden(false)
+  }
+
+  positionCurtainHint(projected?:{x:number;y:number;z:number}) {
+    if(!this.curtainHint)return
+    const visible=!!projected&&projected.z>-1&&projected.z<1&&Math.abs(projected.x)<.94&&Math.abs(projected.y)<.88
+    this.curtainHint.hidden=!visible
+    if(visible){
+      this.curtainHint.style.left=((projected.x+1)*50)+'%'
+      this.curtainHint.style.top=((1-projected.y)*50)+'%'
+    }
+  }
+
+  introduceExploration() {
+    if(!this.explorationHint)return
+    this.explorationHint.hidden=false
+    this.explorationTimer=window.setTimeout(()=>this.clearExploration(),4500)
+  }
+
+  clearExploration() {
+    clearTimeout(this.explorationTimer)
+    if(this.explorationHint)this.explorationHint.hidden=true
   }
 
   private loadHunt(url:URL) {
@@ -191,19 +237,23 @@ export class VoyageUI {
     this.showDialog()
   }
 
-  announce(message:string) {
+  announce(message:string,duration=2300) {
     window.clearTimeout(this.noticeTimer)
     this.notice.textContent=message
     this.notice.hidden=false
-    this.noticeTimer=window.setTimeout(()=>{this.notice.hidden=true},2300)
+    if(duration>0)this.noticeTimer=window.setTimeout(()=>{this.notice.hidden=true},duration)
   }
 
   openGreeting() {
-    this.dialog.className='voyage-dialog'
+    this.dialog.className='voyage-dialog greeting-editor'
+    if(this.viewport.mobile&&this.viewport.rotated){
+      this.dialog.classList.add('upright-greeting')
+      document.body.append(this.dialog)
+    }
     this.dialog.innerHTML=`
       <section class="voyage-dialog-body">
         <h2 id="voyage-dialog-title">定制圣诞贺卡</h2>
-        <label>收件人（To）<input name="to" maxlength="96" autocomplete="off" autofocus></label>
+        <label>收件人（To）<input name="to" maxlength="96" autocomplete="off"${this.viewport.mobile?'':' autofocus'}></label>
         <label>祝福语（Message）<textarea name="msg" maxlength="240" rows="4"></textarea></label>
         <details class="hunt-fields">
           <summary>附带 2 条现实礼物寻宝线索（仅此链接可见）</summary>
@@ -218,7 +268,7 @@ export class VoyageUI {
         <div class="dialog-actions">
           <button type="button" data-copy>生成并复制专属链接</button>
           <button type="button" data-default>恢复默认</button>
-          <button type="button" data-close>关闭</button>
+          <button type="button" data-close${this.viewport.mobile?' autofocus':''}>关闭</button>
         </div>
       </section>`
     const to=this.dialog.querySelector<HTMLInputElement>('[name=to]')!
@@ -342,14 +392,14 @@ export class VoyageUI {
   private bindTouch() {
     const panel=this.extra.querySelector<HTMLElement>('.touch-flight')!
     const coarse=window.matchMedia('(pointer: coarse)')
-    if(coarse.matches||navigator.maxTouchPoints>0)panel.hidden=false
+    if(this.viewport.mobile||coarse.matches||navigator.maxTouchPoints>0)panel.hidden=false
     window.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')panel.hidden=false},{passive:true})
     const stick=panel.querySelector<HTMLElement>('.touch-stick')!,handle=stick.querySelector('span')!
     let pointer:number|undefined
     const move=(event:PointerEvent)=>{
       if(pointer!==event.pointerId)return
       const point=this.viewport.point(event,stick.getBoundingClientRect())
-      const scale=point.width*.37
+      const scale=this.viewport.mobile ? point.width*.24 : point.width*.37
       let x=(point.x-point.width/2)/scale,z=(point.height/2-point.y)/scale
       const length=Math.max(1,Math.hypot(x,z));x/=length;z/=length
       handle.style.transform=`translate(${x*scale}px,${-z*scale}px)`
@@ -362,13 +412,17 @@ export class VoyageUI {
       move(event)
     })
     stick.addEventListener('pointermove',move)
-    const stop=(event:PointerEvent)=>{
-      if(event.pointerId!==pointer)return
+    const stop=(event?:PointerEvent)=>{
+      if(event&&event.pointerId!==pointer)return
       pointer=undefined;handle.style.transform='';this.camera.setTouch(0,0)
     }
     stick.addEventListener('pointerup',stop)
     stick.addEventListener('pointercancel',stop)
     stick.addEventListener('lostpointercapture',stop)
+    if(this.viewport.mobile){
+      window.addEventListener('resize',()=>stop())
+      document.addEventListener('visibilitychange',()=>stop())
+    }
     panel.querySelectorAll<HTMLButtonElement>('.touch-elevation button').forEach((button,i)=>{
       button.addEventListener('pointerdown',event=>{
         button.setPointerCapture(event.pointerId)
