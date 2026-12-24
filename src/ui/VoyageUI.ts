@@ -16,7 +16,6 @@ export class VoyageUI {
   private hunt?: { clues: HuntClues; key:string; unlocked:Set<ClueNumber> }
   private capsule?: HTMLButtonElement
   private readonly clueTimers = new Map<ClueNumber, number>()
-  private readonly seenClues = new Set<ClueNumber>()
   private readonly pendingClues: ClueNumber[] = []
   private hudHidden = false
   private readonly curtainHint?: HTMLElement
@@ -151,10 +150,14 @@ export class VoyageUI {
   }
 
   private loadHunt(url:URL) {
-    const clues=decodeHunt(url.searchParams.get('hunt'))
-    const key=clues ? 'orion-xmas:hunt:'+encodeHunt(clues) : undefined
+    const params=url.searchParams
+    const clues=decodeHunt(params.get('hunt'))
+    const scope=params.get('edit')==='1' ? 'creator' : 'recipient'
+    const key=clues ? 'orion-xmas:hunt:v2:'+JSON.stringify([
+      scope,params.get('huntId'),params.get('to'),params.get('msg'),encodeHunt(clues),
+    ]) : undefined
     if(key===this.hunt?.key)return
-    this.replayHunt()
+    this.clearClueTimers()
     this.capsule?.remove()
     this.capsule=undefined
     this.hunt=undefined
@@ -164,7 +167,6 @@ export class VoyageUI {
       const saved=localStorage.getItem(key)
       for(const number of [1,2] as const)if(saved?.includes(String(number)))unlocked.add(number)
     } catch { /* Progress remains available for this session. */ }
-    for(const number of unlocked)this.seenClues.add(number)
     this.hunt={clues,key,unlocked}
     const capsule=document.createElement('button')
     capsule.className='hunt-capsule'
@@ -180,20 +182,26 @@ export class VoyageUI {
     if(this.capsule&&this.hunt)this.capsule.textContent='🎁 礼物线索 '+this.hunt.unlocked.size+'/2'
   }
 
-  replayHunt() {
+  private clearClueTimers() {
     for(const timer of this.clueTimers.values())window.clearTimeout(timer)
     this.clueTimers.clear()
-    this.seenClues.clear()
     this.pendingClues.length=0
+  }
+
+  replayHunt() {
+    this.clearClueTimers()
+    if(!this.hunt)return
+    this.hunt.unlocked.clear()
+    try { localStorage.removeItem(this.hunt.key) } catch { /* In-memory progress is already cleared. */ }
+    this.updateCapsule()
   }
 
   scheduleClue(number:ClueNumber) {
     const hunt=this.hunt
-    if(!hunt||this.seenClues.has(number)||this.clueTimers.has(number))return
+    if(!hunt||hunt.unlocked.has(number)||this.clueTimers.has(number))return
     this.clueTimers.set(number,window.setTimeout(()=>{
       this.clueTimers.delete(number)
       hunt.unlocked.add(number)
-      this.seenClues.add(number)
       try { localStorage.setItem(hunt.key,[...hunt.unlocked].join('')) } catch { /* Keep in-memory progress. */ }
       this.updateCapsule()
       this.pendingClues.push(number)
@@ -332,11 +340,16 @@ export class VoyageUI {
           return
         }
         url.searchParams.set('hunt',encodeHunt({c1,c2}))
-      }else url.searchParams.delete('hunt')
+        const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('')
+        url.searchParams.set('huntId',id)
+      }else{
+        url.searchParams.delete('hunt')
+        url.searchParams.delete('huntId')
+      }
       const editorURL=new URL(url)
       editorURL.searchParams.set('edit','1')
       history.replaceState(history.state,'',editorURL)
-      this.loadHunt(url)
+      this.loadHunt(editorURL)
       try {
         await navigator.clipboard.writeText(url.href)
         feedback.textContent='已复制，可直接发给朋友'
