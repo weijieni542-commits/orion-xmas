@@ -255,6 +255,26 @@ canvas.can-interact { cursor: pointer; }
 .photo-dialog figure { margin:0 auto .8rem; background:#ead9bf; color:#493847; padding:.65rem; border-radius:.2rem; text-align:center; }
 .photo-dialog img { display:block; max-width:100%; max-height:56dvh; margin:auto; }
 .photo-dialog figcaption { font:italic .85rem/1.5 "Segoe Print","Microsoft YaHei",serif; padding:.55rem .3rem .08rem; }
+.greeting-editor-note { margin:-.45rem 0 .8rem; color:#ead3b6; font-size:.8rem; line-height:1.5; }
+.voyage-dialog.recipient-greeting {
+  width:min(39rem,calc(100vw - 1.6rem)); color:#4e3025;
+  border:1px solid #b48352; border-radius:.65rem;
+  background:radial-gradient(ellipse at 8% 0%,#fff3d8,transparent 68%),linear-gradient(120deg,#f5e7cf,#e7c79e);
+}
+.postcard-body {
+  position:relative; margin:.45rem; border:1px solid #af7b4c87; border-radius:.35rem;
+  padding:clamp(1.2rem,5vw,2rem);
+}
+.recipient-greeting h2 {
+  color:#744230; font:600 clamp(1.15rem,3vw,1.75rem)/1.25 Georgia,"Songti SC",serif;
+  overflow-wrap:anywhere;
+}
+.postcard-message {
+  margin:0 0 1.15rem; padding:.45rem 0 .85rem; border-bottom:1px solid #af7b4c87;
+  font:1rem/1.65 Georgia,"Songti SC",serif; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.recipient-greeting button[data-close] { background:#743f32; color:#fff0d8; border-color:#8c513d; }
+.recipient-greeting button[data-close]:focus-visible { outline-color:#743f32; }
 .voyage-ui .hunt-capsule {
   position:absolute; top:4.45rem; right:clamp(.8rem,3vw,2.75rem);
   padding:.38rem .67rem; min-height:2.25rem; border-radius:2rem;
@@ -333,6 +353,7 @@ canvas.can-interact { cursor: pointer; }
   max-height:calc(100dvw - 1.6rem - var(--safe-top) - var(--safe-bottom));
 }
 .forced-landscape .photo-dialog img { max-height:46dvw; }
+.forced-landscape .recipient-greeting { width:min(39rem,calc(100dvh - 1.6rem)); }
 .mobile-page .upright-greeting {
   position:fixed; inset:auto; left:var(--editor-x,50%); top:var(--editor-y,50%); margin:0;
   translate:-50% -50%; max-height:calc(var(--editor-height,100dvh) - 1rem);

@@ -245,14 +245,37 @@ export class VoyageUI {
   }
 
   openGreeting() {
+    if(this.modalOpen)return
+    const params=new URLSearchParams(location.search)
+    if(params.get('edit')!=='1'&&['to','msg','hunt'].some(name=>params.has(name))){
+      this.openRecipientGreeting()
+      return
+    }
+    this.openGreetingEditor()
+  }
+
+  private openRecipientGreeting() {
+    this.dialog.className='voyage-dialog recipient-greeting'
+    this.dialog.innerHTML=`
+      <article class="voyage-dialog-body postcard-body">
+        <h2 id="voyage-dialog-title"></h2>
+        <p class="postcard-message"></p>
+        <button type="button" data-close autofocus>收起贺卡</button>
+      </article>`
+    this.dialog.querySelector('h2')!.textContent='To: '+(this.greeting.to.trim()||'远方的你')
+    this.dialog.querySelector('.postcard-message')!.textContent=this.greeting.message.trim()||'愿你的圣诞夜温暖而明亮。'
+    this.showDialog()
+  }
+
+  private openGreetingEditor() {
     this.dialog.className='voyage-dialog greeting-editor'
     if(this.viewport.mobile&&this.viewport.rotated){
       this.dialog.classList.add('upright-greeting')
-      document.body.append(this.dialog)
     }
     this.dialog.innerHTML=`
       <section class="voyage-dialog-body">
         <h2 id="voyage-dialog-title">定制圣诞贺卡</h2>
+        <p class="greeting-editor-note">仅基础网址可见；发出的专属链接将显示为横屏只读贺卡</p>
         <label>收件人（To）<input name="to" maxlength="96" autocomplete="off"${this.viewport.mobile?'':' autofocus'}></label>
         <label>祝福语（Message）<textarea name="msg" maxlength="240" rows="4"></textarea></label>
         <details class="hunt-fields">
@@ -300,6 +323,7 @@ export class VoyageUI {
     })
     this.dialog.querySelector('[data-copy]')!.addEventListener('click',async()=>{
       const url=this.greeting.shareURL()
+      url.searchParams.delete('edit')
       if(include.checked){
         const c1=clue1.value.trim(), c2=clue2.value.trim()
         if(!c1||!c2){
@@ -309,7 +333,9 @@ export class VoyageUI {
         }
         url.searchParams.set('hunt',encodeHunt({c1,c2}))
       }else url.searchParams.delete('hunt')
-      history.replaceState(history.state,'',url)
+      const editorURL=new URL(url)
+      editorURL.searchParams.set('edit','1')
+      history.replaceState(history.state,'',editorURL)
       this.loadHunt(url)
       try {
         await navigator.clipboard.writeText(url.href)
@@ -339,6 +365,8 @@ export class VoyageUI {
   }
 
   private showDialog() {
+    const parent=this.dialog.classList.contains('upright-greeting') ? document.body : this.app
+    if(this.dialog.parentElement!==parent)parent.append(this.dialog)
     this.dialog.querySelector('[data-close]')!.addEventListener('click',()=>this.dialog.close())
     this.camera.suspend(true)
     this.dialog.setAttribute('closedby','closerequest')
