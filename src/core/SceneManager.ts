@@ -82,7 +82,7 @@ export class SceneManager {
   constructor(private readonly container: HTMLElement, private readonly mobile: boolean) {
     const { renderer, scene } = this
     scene.background = this.warmBackground
-    const maximum=Math.min(window.devicePixelRatio,mobile ? 1.35 : 1.5)
+    const maximum=Math.min(window.devicePixelRatio,mobile ? 2 : 1.5)
     this.renderRatio=maximum
     renderer.setPixelRatio(maximum)
     if(mobile)this.resolution=new DynamicResolution(maximum)
@@ -124,7 +124,7 @@ export class SceneManager {
     key.position.set(-.94, 3.02, .19)
     key.target.position.set(-1.35, .45, -2.09)
     key.castShadow = true
-    key.shadow.mapSize.setScalar(mobile ? 512 : 1024)
+    key.shadow.mapSize.setScalar(1024)
     key.shadow.normalBias = 0.025
     key.shadow.radius = 2
     key.shadow.bias = -0.0002
@@ -253,17 +253,18 @@ export class SceneManager {
     })
   }
 
-  start(update: (dt: number) => void, reportRecovery: (active:boolean) => void) {
+  start(update: (dt: number) => void, reportRecovery: (active:boolean) => void, onReady: () => void) {
     let previous: number | undefined
     let contextLost=false
+    let ready=false
     const frame=(now:number)=>{
       const elapsed = previous === undefined ? 0 : (now - previous) / 1000
       previous = now
       if(this.resolution){
         const next=this.resolution.sample(elapsed,this.renderRatio)
         if(next!==this.renderRatio){
-          // Keep the onscreen canvas stable while resizing offscreen render targets.
           this.renderRatio=next
+          this.renderer.setPixelRatio(next)
           this.composer.setPixelRatio(next)
         }
       }
@@ -271,6 +272,10 @@ export class SceneManager {
       update(dt)
       if (this.wireframe) this.scanMeshes()
       this.renderFrame(dt)
+      if(!ready){
+        ready=true
+        onReady()
+      }
     }
     const updateVisibility=()=>{
       previous=undefined

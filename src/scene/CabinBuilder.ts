@@ -53,7 +53,7 @@ function box(parent: THREE.Group, material: THREE.Material, size: number[], posi
   return mesh
 }
 
-function wood() {
+function wood(anisotropy:number) {
   const canvas = document.createElement('canvas')
   canvas.width = 128
   canvas.height = 512
@@ -78,11 +78,11 @@ function wood() {
   }
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 8
+  map.anisotropy = anisotropy
   return map
 }
 
-export function buildCabin(mobile=false) {
+export function buildCabin(mobile=false,anisotropy=8) {
   const cabin = new THREE.Group()
   const graphite = solid(0x252b33)
   const panels = solid(0x615044, 0.27)
@@ -93,7 +93,7 @@ export function buildCabin(mobile=false) {
   const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb66d).multiplyScalar(.89), side: THREE.DoubleSide })
   const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7acfff).multiplyScalar(2.3) })
   const timber = new THREE.MeshPhysicalMaterial({
-    map:wood(),roughness:.36,metalness:.06,clearcoat:.55,clearcoatRoughness:.26,
+    map:wood(anisotropy),roughness:.36,metalness:.06,clearcoat:.55,clearcoatRoughness:.26,
   })
   const lacquer = new Reflector(new THREE.PlaneGeometry(3.16,7.85),{
     color:0xe6aa82,textureWidth:448,textureHeight:288,multisample:0,clipBias:.003,

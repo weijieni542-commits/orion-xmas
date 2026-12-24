@@ -67,7 +67,7 @@ function localLight(parent: T.Group, color: number, power: number, range: number
 
 const rugTop = 0.01
 
-function rug(parent: T.Group) {
+function rug(parent: T.Group, anisotropy: number) {
   const map = surface(640, 480, ctx => {
     ctx.fillStyle = '#682b3c'
     ctx.fillRect(0, 0, 640, 480)
@@ -104,6 +104,7 @@ function rug(parent: T.Group) {
       ctx.fillRect(0, y, 640, 1)
     }
   })
+  map.anisotropy = anisotropy
   print(parent, 'NordicChristmasRug', map, 3.2, 2.4, 0, rugTop, -1.2)
 }
 
@@ -433,7 +434,7 @@ function windowLights(parent: T.Group, glow: T.MeshStandardMaterial) {
   })
 }
 
-export function buildFurniture() {
+export function buildFurniture(anisotropy=8) {
   const object = new T.Group()
   object.name = 'ChristmasCabinFurniture'
   const windowBulbs = lightMat(0xffb255)
@@ -446,9 +447,10 @@ export function buildFurniture() {
     bauble(scattered, `FloorBauble-${i + 1}`, finishes[i % 3], radius,
       x, radius + (Math.abs(x) < 1.6 ? rugTop : 0), z, false, true)
   })
-  rug(object)
+  rug(object, anisotropy)
   const updateTree = tree(object)
   const greeting = new GreetingCard()
+  greeting.texture.anisotropy = anisotropy
   bed(object, greeting)
   gifts(object)
   const updateDesk = desk(object, windowBulbs)

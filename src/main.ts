@@ -27,9 +27,10 @@ function start() {
     app.classList.add('unsupported')
     return
   }
-  const cabin = buildCabin(screen.mobile)
+  const anisotropy = screen.mobile ? Math.min(4,manager.renderer.capabilities.getMaxAnisotropy()) : 8
+  const cabin = buildCabin(screen.mobile,anisotropy)
   const viewport=cabin.object.getObjectByName('PanoramicViewport')!
-  const furniture = buildFurniture()
+  const furniture = buildFurniture(anisotropy)
   manager.scene.add(cabin.object, furniture.object)
   const space = new SpaceExterior(manager.scene)
   const audio = new AudioFX()
@@ -47,6 +48,7 @@ function start() {
     privacyClosed=false
     curtainHint=false
     voyage.positionCurtainHint()
+    if(!introduced)voyage.clearExploration()
     afterOpening=action
   }
   const togglePrivacy=()=>{
@@ -55,6 +57,7 @@ function start() {
     if(!privacyClosed){
       curtainHint=false
       voyage.positionCurtainHint()
+      if(!introduced)voyage.clearExploration()
     }
     voyage.announce(privacyClosed?'休眠防护启动':'休眠防护解除')
   }
@@ -75,7 +78,7 @@ function start() {
       if(screen.mobile)privacyTime=1.7
       curtainHint=screen.mobile
       introduced=false
-      voyage.clearExploration()
+      voyage.introduceLook()
       afterOpening=undefined
       gravity.reset()
       interactions.reset()
@@ -105,7 +108,8 @@ function start() {
   }, () => voyage.scheduleClue(2), screen)
   const gravity = new ZeroGravitySystem(manager.scene, interactions.dynamicFloatables)
   const controller = new CameraController(manager.camera, canvas, mode => {hud.setMode(mode);voyage.setMode(mode)}, 
-    furniture.canStandAt, event => interactions.activate(event), openViewport, screen)
+    furniture.canStandAt, event => interactions.activate(event), openViewport, screen,
+    radians => voyage.recordTouchRotation(radians))
 
   const photograph=()=>{audio.play('shutter');voyage.photograph(manager,space.region)}
   const voyage=new VoyageUI(app,controller,furniture.greeting,photograph,clue=>audio.play(clue===1?'wish':'celebrate'),screen,()=>recoverKeyboard())
@@ -166,7 +170,8 @@ function start() {
       voyage.positionCurtainHint(hintPosition.project(manager.camera))
     }
     effects.update(dt)
-  }, lost=>voyage.announce(lost?'正在恢复 3D 画面…':'3D 画面已恢复',lost ? 0 : 2300))
+  }, lost=>voyage.announce(lost?'正在恢复 3D 画面…':'3D 画面已恢复',lost ? 0 : 2300),
+  ()=>voyage.introduceLook())
 }
 
 start()

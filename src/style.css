@@ -404,8 +404,12 @@ canvas.can-interact { cursor: pointer; }
 .curtain-hint { translate:-50% -100%; animation:curtain-hint-pulse 2.4s ease-in-out infinite alternate; }
 .exploration-hint {
   left:50%; top:calc(max(0px,var(--safe-top)) + 3.4rem); translate:-50% 0; margin:0;
-  animation:exploration-intro 4.5s ease both;
+  opacity:0; visibility:hidden;
+  transition:opacity .3s ease, visibility 0s linear .3s;
 }
+.exploration-hint.visible { opacity:1; visibility:visible; transition-delay:0s; }
 @keyframes curtain-hint-pulse { from { opacity:.70; } to { opacity:1; } }
-@keyframes exploration-intro { 0%,100% {opacity:0} 12%,84% {opacity:1} }
-@media (prefers-reduced-motion:reduce) { .curtain-hint,.exploration-hint {animation:none} }
+@media (prefers-reduced-motion:reduce) {
+  .curtain-hint {animation:none}
+  .exploration-hint {transition:none}
+}

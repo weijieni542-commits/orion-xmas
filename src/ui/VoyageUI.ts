@@ -21,6 +21,7 @@ export class VoyageUI {
   private readonly curtainHint?: HTMLElement
   private readonly explorationHint?: HTMLElement
   private explorationTimer=0
+  private lookRotation?:number
 
   constructor(
     private readonly app: HTMLElement,
@@ -73,9 +74,7 @@ export class VoyageUI {
       this.curtainHint.hidden=true
       this.explorationHint=document.createElement('p')
       this.explorationHint.className='exploration-hint'
-      this.explorationHint.textContent='尝试点击互动你所看到的一切'
       this.explorationHint.setAttribute('role','status')
-      this.explorationHint.hidden=true
       this.extra.append(this.curtainHint,this.explorationHint)
     }
 
@@ -139,14 +138,39 @@ export class VoyageUI {
   }
 
   introduceExploration() {
+    this.clearExploration()
+    this.showExplorationHint('尝试点击互动你所看到的一切',4500)
+  }
+
+  introduceLook() {
+    this.clearExploration()
     if(!this.explorationHint)return
-    this.explorationHint.hidden=false
-    this.explorationTimer=window.setTimeout(()=>this.clearExploration(),4500)
+    this.explorationTimer=window.setTimeout(()=>{
+      this.lookRotation=0
+      this.showExplorationHint('尝试滑动屏幕左右环顾',5500)
+    },600)
+  }
+
+  recordTouchRotation(radians:number) {
+    if(this.lookRotation===undefined)return
+    this.lookRotation+=radians
+    if(this.lookRotation<Math.PI/12)return
+    this.lookRotation=undefined
+    clearTimeout(this.explorationTimer)
+    this.explorationTimer=window.setTimeout(()=>this.clearExploration(),800)
+  }
+
+  private showExplorationHint(message:string,duration:number) {
+    if(!this.explorationHint)return
+    this.explorationHint.textContent=message
+    this.explorationHint.classList.add('visible')
+    this.explorationTimer=window.setTimeout(()=>this.clearExploration(),duration)
   }
 
   clearExploration() {
     clearTimeout(this.explorationTimer)
-    if(this.explorationHint)this.explorationHint.hidden=true
+    this.lookRotation=undefined
+    this.explorationHint?.classList.remove('visible')
   }
 
   private loadHunt(url:URL) {

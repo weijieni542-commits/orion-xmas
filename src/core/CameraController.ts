@@ -43,6 +43,7 @@ export class CameraController {
     private readonly activate: (event: PointerEvent) => boolean,
     private readonly openViewport: (action: () => void) => void,
     private readonly viewport: MobileViewport,
+    private readonly onTouchRotation: (radians: number) => void,
   ) {
     camera.position.copy(spawn)
     camera.lookAt(focus)
@@ -204,7 +205,9 @@ export class CameraController {
 
     if(this.touchLook.lengthSq()>.0001){
       const fraction=1-Math.exp(-30*dt)
+      const {x,y}=this.angles
       this.look(this.touchLook.x*fraction,this.touchLook.y*fraction)
+      this.onTouchRotation(Math.hypot(this.angles.x-x,this.angles.y-y))
       this.touchLook.multiplyScalar(1-fraction)
     }
 
